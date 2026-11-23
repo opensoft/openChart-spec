@@ -43,9 +43,14 @@ Reads SHALL return only the fields the canonical schema defines. openChart MUST 
 - **THEN** openChart returns only the schema's fields
 
 ### Requirement: CF-04 Corrections and retractions are published as new versions
-openChart SHALL publish a corrected fact as a new version that references the version it supersedes, and a retraction as an explicit entered-in-error notification. It MUST NOT silently overwrite a published fact.
+openChart SHALL publish a corrected fact as a new version that references the version it supersedes. It MUST NOT silently overwrite a published fact. A retraction SHALL be a pointer-only `clinical_fact.entered_in_error` notification under the schema pinned in PL-04, with an explicit `retraction_reason` under ruling 89:
 
-A published diagnosis that is later refuted SHALL be retracted (ruling 87). Retractions SHALL be delivered whatever the link state, under CF-01's exception (ruling 88). A retraction reason code is to be added to `openpractice-ehr-clinical-facts/1.0` itself, while 1.0 is still unratified, by the follow-up change of ruling 93 (ruling 89). Until this change re-pins to that revision, a retraction carries no reason code.
+- `entered_in_error` applies to exactly one published Condition or Procedure that was itself marked entered in error while its encounter stays published.
+- `withdrawn` applies to every other retraction. This includes a diagnosis refuted or otherwise no longer `confirmed` under ruling 87, a diagnosis moved to the problem list, a coding the canonical schema cannot hold, a correction delivered as a retraction after its link ends, and every retraction that names an Encounter along with the facts withdrawn with it.
+
+openChart SHALL send only the two contract-defined codes until a governed MINOR version defines another, and MUST NOT send a code or additional content that states a withdrawal's cause. An Encounter-level retraction always carries `withdrawn`. The pinned schema accepts absent or well-formed undefined codes for compatibility. EB-15 requires openPractice to apply either as `withdrawn`. The openChart publisher SHALL still supply one of the defined codes on every retraction and MUST NOT put `retraction_reason` on any other message.
+
+After a link ends `revoked` or `superseded`, openChart SHALL still deliver pointer-only retractions of facts it already published under that link. It SHALL publish no new fact and serve no read on the ended link (ruling 88 and CF-01).
 
 #### Scenario: A diagnosis is corrected after publication
 - **WHEN** a clinician corrects a published diagnosis
@@ -53,7 +58,22 @@ A published diagnosis that is later refuted SHALL be retracted (ruling 87). Retr
 
 #### Scenario: A published diagnosis is refuted
 - **WHEN** a clinician amends a published diagnosis so that it is no longer `confirmed`
-- **THEN** openChart sends `clinical_fact.entered_in_error` for it, and no later read returns it as billable (ruling 87)
+- **THEN** openChart sends `clinical_fact.entered_in_error` with `retraction_reason` `withdrawn` and no additional cause, and no later read returns the diagnosis as billable (ruling 87)
+
+#### Scenario: One published procedure is entered in error
+
+- **WHEN** a clinician marks one published Procedure entered in error while its Encounter stays published
+- **THEN** openChart sends `clinical_fact.entered_in_error` with exactly that Procedure's pointer and `retraction_reason` `entered_in_error`
+
+#### Scenario: An encounter is withdrawn with its facts
+
+- **WHEN** openChart retracts an Encounter and its published Conditions and Procedures
+- **THEN** openChart sends the affected pointers with `retraction_reason` `withdrawn` and no additional cause, regardless of why it withdrew them
+
+#### Scenario: A correction is delivered as a retraction after a link ends
+
+- **WHEN** openChart corrects a fact it published under a link that has since been revoked or superseded, and the correction is delivered as a retraction
+- **THEN** openChart sends only the original fact pointer on that link with `retraction_reason` `withdrawn` and serves no read or new fact under the ended link
 
 ### Requirement: CF-05 openChart owns no billing or accounting
 openChart SHALL NOT create or store charges, claims, receivables, payments, refunds or accounting postings. It SHALL NOT produce FHIR billing resources such as ChargeItem or Claim, and SHALL NOT integrate with any accounting system. It SHALL NOT request or store guarantor, coverage or financial data from openPractice under either contract at version 1.0.

@@ -9,7 +9,7 @@
   - the issuer requirements: PL-03 here against EB-02 there.
 
   Record both revisions and each digest pair. A mismatch blocks the handoff.
-- [ ] 1.4 When the follow-up change of ruling 93 lands in `opensoft/openPractice-spec`, re-pin `openpractice-ehr-clinical-facts/1.0` in PL-04 to its revision and digest, and adopt its retraction reason code in CF-04 (ruling 89). Until then the recorded pin stands, and a retraction carries no reason code.
+- [ ] 1.4 Before adopting the revised PL-04 pin and CF-04 publisher behavior for ruling 89, verify that the ruling-93 follow-up has landed in `opensoft/openPractice-spec`. Record the landed revision and confirm that its clinical-facts bytes match the PL-04 digest. This draft uses PR #7 at `e746f5838b946d25efe7fc1359816fabd8037137` as exact comparison evidence. Until this gate is met, the existing companion baseline stays on its prior digest and behavior.
 - [ ] 1.5 Obtain Brett Heap's disposition of the ⚑ design calls in `design.md` ("Design calls for owner review"): established links (PL-02, PL-07 to PL-10, PL-16), instructions from a link that has never been established (PL-16), confirming such a link (PL-06), terminal `revoked` and `superseded` states (PL-02, PL-06, PL-08, PL-11, PL-16), and what openChart expects back for a correction request (PL-10, PL-11). Also record the owner's disposition of the companion rules they rely on: `define-mvp-practice-foundation` EB-08 (design call F-24, republishing after a confirmation that applied an older version) and EB-09 (design call F-22, closing a request whose link ends before it is decided). Compare them with any matching rule that `define-mvp-practice-foundation` adopts for a correction request arriving through a link in review (its EB-09).
 
 ## 2. Governance Prerequisites (Routed Open Questions)
@@ -35,7 +35,8 @@
   - the date-of-birth suspension;
   - edit refusal and correction requests, through established links only;
   - durable outbound delivery;
-  - the publication surface reporting no billable facts.
+  - the publication surface reporting no billable facts;
+  - both defined retraction codes with synthetic fixtures, including a single resource entered in error, an Encounter and accompanying facts withdrawn with no cause, a previously published fact retracted after the link ends, and refusal to emit a reason code on any other message.
 - [ ] 4.2 Attach evidence for each of these:
   - standalone installation, with the golden-intake round trip and no openPractice;
   - conflicts go to review and never merge;

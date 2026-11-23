@@ -34,7 +34,7 @@ openChart SHALL have a configured, stable issuer identifier that is unique acros
 ### Requirement: PL-04 openChart validates against openPractice's canonical schemas by digest
 openChart SHALL validate every message it sends or receives under the two contracts against the canonical schemas owned by `opensoft/openPractice-spec` change `define-mvp-practice-foundation`:
 - `openspec/changes/define-mvp-practice-foundation/contracts/openpractice-ehr-patient-link-1.0.schema.json`, SHA-256 `76f465e144893000de4bd2240adb9f547899e2e8100315f698c3cc6cb885b802`
-- `openspec/changes/define-mvp-practice-foundation/contracts/openpractice-ehr-clinical-facts-1.0.schema.json`, SHA-256 `6b2071fe61693d144aa91f4fc68e51d0cd7563d66b5cd2086f281a959f7e69ec`
+- `openspec/changes/define-mvp-practice-foundation/contracts/openpractice-ehr-clinical-facts-1.0.schema.json`, SHA-256 `3aac773e9e8a8a370e1a78c845e5837d059b60146e411d973e0c54464aad12db`
 
 The digest identifies the schema even after archival moves the file. openChart SHALL NOT implement against a schema whose digest differs from the digest recorded here, until both changes record the same new digest.
 
