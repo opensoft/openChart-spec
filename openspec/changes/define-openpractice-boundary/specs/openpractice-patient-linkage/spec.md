@@ -14,7 +14,7 @@ openChart SHALL store each openPractice link as an `OC Patient External Identifi
 - `value` set to the openPractice patient identifier;
 - `status` set to one of `active`, `superseded`, `revoked` or `identity_review`;
 - an effective interval and an `identifier_version`;
-- provenance naming the contract `openpractice-ehr-patient-link/1.0`, the `link_id`, and the message that created or changed the row.
+- provenance naming the exact admitted contract version, initially `openpractice-ehr-patient-link/1.0`, the `link_id`, and the message that created or changed the row.
 
 A revoked or superseded row SHALL remain stored with its status and effective end. `revoked` and `superseded` are terminal: no transition SHALL take a link out of either, so a link that is revoked or superseded never becomes `active` or `identity_review` again (⚑ design call 4 in `design.md`). A `link.request` that names a `link_id` already revoked or superseded SHALL be answered `refused`, with reason `link_revoked` or `link_superseded`.
 
@@ -31,16 +31,20 @@ openChart SHALL have a configured, stable issuer identifier that is unique acros
 - **WHEN** two openChart deployments both have `OC-PAT-00001` and link to the same openPractice deployment
 - **THEN** each identifies its patient with its own issuer, and openPractice holds two distinct links
 
-### Requirement: PL-04 openChart validates against openPractice's canonical schemas by digest
-openChart SHALL validate every message it sends or receives under the two contracts against the canonical schemas owned by `opensoft/openPractice-spec` change `define-mvp-practice-foundation`:
-- `openspec/changes/define-mvp-practice-foundation/contracts/openpractice-ehr-patient-link-1.0.schema.json`, SHA-256 `76f465e144893000de4bd2240adb9f547899e2e8100315f698c3cc6cb885b802`
-- `openspec/changes/define-mvp-practice-foundation/contracts/openpractice-ehr-clinical-facts-1.0.schema.json`, SHA-256 `3aac773e9e8a8a370e1a78c845e5837d059b60146e411d973e0c54464aad12db`
+### Requirement: PL-04 openChart admits exact contract versions and verifies their canonical schema digests
+For each authenticated peer, openChart SHALL configure the supported contract names, exact wire versions and corresponding SHA-256 schema digests that both sides admit. Version `1.0` is initially the sole admitted version of each contract. The canonical schemas are owned by `opensoft/openPractice-spec` change `define-mvp-practice-foundation`:
+- `openspec/changes/define-mvp-practice-foundation/contracts/openpractice-ehr-patient-link-1.0.schema.json`, SHA-256 `82d87592de7101a5aa0ac4a4c926a4c5ebced906f48508ca4961685905f600a3`
+- `openspec/changes/define-mvp-practice-foundation/contracts/openpractice-ehr-clinical-facts-1.0.schema.json`, SHA-256 `9ae9648bd803f3bae6ee04fc0123409b741b8466a9a013f19d4dd91def07900d`
 
-The digest identifies the schema even after archival moves the file. openChart SHALL NOT implement against a schema whose digest differs from the digest recorded here, until both changes record the same new digest.
+openChart SHALL send only an exact version admitted for the destination peer and contract, and validate every outbound message against the pinned schema before delivery. On receipt, openChart SHALL select the pin from the admission for the authenticated peer, contract and exact wire version, verify the schema digest, and validate the full message before application processing or payload persistence. It SHALL refuse a version or digest without a matching admission (PL-12). The digest identifies the schema even after archival moves the file. A new version or pin is usable only after both changes record the same version and digest and both peers have admitted the pair.
 
 #### Scenario: A received message fails the schema
-- **WHEN** openChart receives a message that fails validation against the recorded schema
-- **THEN** it answers `rejected` with reason `schema_invalid` and changes nothing
+- **WHEN** openChart receives a message that fails validation against the schema pinned for the authenticated peer and exact version, including an undeclared envelope or payload field
+- **THEN** it answers `rejected` with reason `schema_invalid`, changes no application state, and retains no unvalidated payload
+
+#### Scenario: The version is admitted for another issuer
+- **WHEN** an otherwise valid `1.0` message uses a contract version admitted for a different peer issuer but without a matching version and digest admitted for its authenticated issuer
+- **THEN** openChart rejects it with `schema_invalid` and makes no application change
 
 ### Requirement: PL-05 Link requests come only from a dedicated integration role and are checked deterministically
 openChart SHALL accept `link.request` messages only from an authenticated integration identity that holds a dedicated openChart integration role. The role SHALL be narrower than `System Manager`, and its name and permissions SHALL be fixed in planning. It SHALL be authorized for subject, tenant, purpose and role, as the ratified API requirement demands. openChart SHALL answer each request with exactly one `link.result`: `linked`, `identity_review` or `refused`.
@@ -71,15 +75,15 @@ openChart SHALL place a link in `identity_review` in either of these cases:
 - the openPractice issuer and value are already `active` on another `OC Patient`;
 - the target `OC Patient` already holds an `active` `openpractice` identifier from the same issuer with a different value.
 
-The side that raised a review SHALL be its only resolver. For reviews it raises, openChart SHALL record the outcome (`confirmed` or `revoked`) with actor, time and reason, and send `link.review_resolved`. A review of the second kind SHALL NOT resolve as `confirmed`. A `link.revoked` for the same `link_id` from either side SHALL win over any confirmation. A confirmation SHALL re-check the link's status, and SHALL NOT change a link that is revoked or superseded (PL-02). No demographic update SHALL apply on a link in review, and resolution MUST NOT merge, overwrite or delete records. Version counters SHALL be tracked per `link_id`.
+The side that raised a review SHALL be its only resolver. Only a decision of the authorized resolver for the current open review may resolve it. openChart SHALL check the `review_id`, `link_id` and issuer-qualified subject against the review and link, authorize the resolver and re-check the current review and link status when the resolution commits. For reviews it raises, openChart SHALL record the outcome (`confirmed` or `revoked`) with actor, time and reason, and send `link.review_resolved`. A review of the second kind SHALL NOT resolve as `confirmed`. A `link.revoked` for the same `link_id` from either side SHALL win over any confirmation. A late, replayed or mismatched confirmation SHALL NOT reopen or resolve a review, apply a snapshot, or queue another confirmation or demographic publication. A revoked or superseded link SHALL stay terminal (PL-02), and an unsent confirmation that has become stale SHALL be withheld (PL-14). Ordinary demographic updates SHALL remain unapplied while a link is in review. Resolution MUST NOT merge, overwrite or delete records. Version counters SHALL be tracked per `link_id`.
 
 **Confirming a link that has never been established (⚑ design call 3 in `design.md`).** This covers a review openChart raised under PL-05 or under this requirement's first case. When its reviewer confirms such a link, the link SHALL become `active` and established (PL-02) at that moment, and openChart SHALL apply demographic snapshots on it under PL-07 and PL-09 from that moment.
 - **No unread snapshot.** openChart SHALL NOT apply a snapshot received before the confirmation unless the reviewer re-read it, side by side with the `OC Patient` they confirmed, as part of the confirmation.
-- **The snapshot read at confirmation.** The reviewer confirms against the latest snapshot received on the link, the one with the highest `demographic_version`: the `link.request` snapshot, or a later `demographics.updated` answered `identity_review` (PL-07). openChart applies exactly that snapshot, and projects it under PL-09, in the same transaction as the confirmation.
+- **The snapshot read at confirmation.** The reviewer compares the `link.request` snapshot or a later received snapshot on the same link with the local `OC Patient`. The review binds the confirmation to the exact snapshot and `demographic_version` the reviewer compared. openChart applies and projects only that snapshot under PL-09 in the same transaction as the confirmation.
 - **A later snapshot.** A snapshot that arrived after the one the reviewer read is not applied by the confirmation. openChart handles the next snapshot openPractice publishes on the link, the republication described below, under PL-07 and PL-08: it applies it, or holds it for review where its date of birth differs from the one applied.
 - **`applied_version`.** `link.review_resolved` with outcome `confirmed` SHALL carry `applied_version` set to the `demographic_version` of the snapshot applied at confirmation. A version lower than openPractice's current version tells openPractice that its later changes have not been applied.
 
-The contract leaves `applied_version` optional and gives it no meaning beyond the version applied. After a confirmation whose `applied_version` is lower than openPractice's current demographic version, openPractice publishes its current snapshot on the link with reason `republish_after_review` (`define-mvp-practice-foundation` EB-08, design call F-24, PROPOSED there). openChart handles that snapshot under PL-07 and PL-08: it applies it, or holds it for review where its date of birth differs from the one applied. So a version that arrived after the one the reviewer read is not left waiting.
+The contract leaves `applied_version` optional and gives it no meaning beyond the version applied. After accepting a current, matching confirmation from the authorized resolver, openPractice publishes its current snapshot on the active link if `applied_version` is older or absent, using `republish_after_review` (`define-mvp-practice-foundation` EB-08, design call F-24). A previously rejected date-of-birth hold continues to suspend publication until correction or re-assertion. openChart handles a republication as an ordinary update under PL-07 and PL-08, including a new hold where the republished date of birth differs from the one applied.
 
 #### Scenario: Two openPractice records claim one patient
 - **WHEN** a link request targets an `OC Patient` that already holds an active `openpractice` identifier from the same issuer with a different value
@@ -88,6 +92,10 @@ The contract leaves `applied_version` optional and gives it no meaning beyond th
 #### Scenario: Revocation crosses confirmation
 - **WHEN** openPractice revokes a link while an openChart reviewer is confirming it
 - **THEN** the link ends `revoked`
+
+#### Scenario: A confirmation no longer matches the current review
+- **WHEN** a confirmation names a review that was already resolved or superseded by a new review, names a different link or subject, arrives from a side that did not raise the current review, or arrives after revocation or supersession
+- **THEN** openChart changes no application state, applies no snapshot, and queues neither a fresh confirmation nor a demographic publication
 
 #### Scenario: A link that was never established is confirmed
 - **WHEN** a `link_existing` request carrying version 2 failed the agree check, version 3 arrived on the link during the review and was answered `identity_review`, and the reviewer confirms after reading version 3 side by side with the `OC Patient`
@@ -102,10 +110,10 @@ openChart SHALL accept administrative demographic changes for linked patients on
 
 | Result | When |
 |---|---|
-| `applied` | The version is greater than the last applied version. |
+| `applied` | The version is greater than the last applied version, the link is active, and PL-08 does not require a hold. |
 | `duplicate` | The `message_id` was already applied, or the same version arrives with an identical `snapshot` under a new `message_id`, whatever its provenance, because a republication carries a different `provenance.reason` (`define-mvp-practice-foundation` EB-07, design call F-24, PROPOSED there). |
 | `stale` | The version is lower than the last applied version. Nothing changes. |
-| `rejected` | The same version arrives with a different `snapshot`, the MAJOR version is unsupported, or the link is revoked, superseded or unknown. |
+| `rejected` | Version or schema admission fails under PL-04 and PL-12, the same version arrives with a different `snapshot`, or the link is revoked, superseded or unknown. |
 | `identity_review` | The link is in review, or the update is held. On a link that has never been established (PL-02), the update is neither applied nor held. |
 
 Each applied version SHALL be stored as an immutable record with the `message_id`, issuer, actor reference, source and coded reason. Prior values SHALL remain retrievable.
@@ -127,18 +135,22 @@ An update on a link that has never been established (PL-02) SHALL be answered `i
 ### Requirement: PL-08 A date-of-birth change suspends demographic application on the link
 When an incoming snapshot's date of birth differs from the date of birth openChart has currently applied for that link, openChart SHALL hold the update. It SHALL set the link's identifier status to `identity_review` and answer `identity_review` with a `review_id`. While the hold is open, every later version on that link SHALL also be held, unapplied. openChart is the resolver.
 
-- **On confirmation**, openChart SHALL apply the latest held snapshot, set the status to `active`, and send `link.review_resolved` with outcome `confirmed` and the applied version.
+- **On confirmation**, openChart SHALL apply only the held snapshot the authorized reviewer compared in the current matching review (PL-06), set the status to `active`, and send `link.review_resolved` with outcome `confirmed` and that snapshot's `applied_version`. Newer unseen snapshots SHALL remain unapplied by that confirmation. Any later republication is handled under PL-07 and PL-08.
 - **On rejection**, openChart SHALL apply none of the held versions, set the status back to `active`, and send `demographics.hold_rejected` listing the held versions.
 
-Resolving a hold, by confirmation or rejection, SHALL first re-check the link's status. Neither outcome SHALL change a link that is revoked or superseded (PL-02). Such a link has no open hold, and the reviewer's resolution applies nothing and sends nothing. When a link is revoked or superseded, every open hold on it SHALL be cancelled at that moment, with the reason recorded: the revocation or supersession that ended the link. openChart then applies none of the held versions, and sends neither `link.review_resolved` nor `demographics.hold_rejected` for the hold (⚑ design call 4 in `design.md`).
+Resolving a hold, by confirmation or rejection, SHALL re-check the current `review_id`, resolver authority and link status at commit (PL-06). A stale or replayed resolution applies nothing and queues nothing. Neither outcome SHALL change a link that is revoked or superseded (PL-02). Such a link has no open hold, and the reviewer's resolution applies nothing and sends nothing. When a link is revoked or superseded, every open hold on it SHALL be cancelled at that moment, with the reason recorded: the revocation or supersession that ended the link. openChart then applies none of the held versions, and sends neither `link.review_resolved` nor `demographics.hold_rejected` for the hold (⚑ design call 4 in `design.md`).
 
 A later snapshot whose date of birth still differs from the applied value SHALL start a new hold.
 
 A hold arises only on an established link (PL-02), which has a date of birth applied. On a link that has never been established, an update is answered under PL-07 and starts no hold.
 
 #### Scenario: Two held versions are confirmed
-- **WHEN** version 5 changes the date of birth, version 6 arrives during the review, and the reviewer confirms
-- **THEN** openChart applies version 6, the link becomes `active`, and `link.review_resolved` reports version 6
+- **WHEN** version 5 changes the date of birth, version 6 arrives during review, and the authorized reviewer compares version 6 before confirming the current review
+- **THEN** openChart applies version 6, the link becomes `active`, and `link.review_resolved` reports `applied_version` 6
+
+#### Scenario: A newer held snapshot arrives after the reviewer reads version 5
+- **WHEN** a reviewer compares held version 5, version 6 arrives unseen before the same review is confirmed, and version 6 is later republished
+- **THEN** openChart initially applies only version 5 and reports `applied_version` 5, retains any restrictions already honored from held version 6 (PL-16), and handles the republished version under PL-07 and PL-08 without skipping a required date-of-birth hold
 
 #### Scenario: A full snapshot cannot bypass the hold
 - **WHEN** a hold is open for version 5 and version 6 carries the same new date of birth plus an address change
@@ -225,12 +237,16 @@ A `link.review_resolved` with outcome `revoked`, for a review that openPractice 
 - **WHEN** openChart receives `link.revoked` for an active link
 - **THEN** the row becomes `revoked` with an effective end, openChart acknowledges it, and later updates on that `link_id` are answered `rejected`
 
-### Requirement: PL-12 The boundary contracts are versioned and compatible within a MAJOR version
-openChart SHALL implement `openpractice-ehr-patient-link` and `openpractice-ehr-clinical-facts` at version `1.0`. Implementations are compatible exactly when they share the same MAJOR version. openChart SHALL refuse a message with an unsupported MAJOR version, with reason `unsupported_major_version`. A breaking change SHALL require a new MAJOR version and a new schema digest, recorded in both changes.
+### Requirement: PL-12 The boundary contracts use explicitly admitted exact wire versions
+openChart SHALL initially admit only version `1.0` of `openpractice-ehr-patient-link` and `openpractice-ehr-clinical-facts`, with the matching SHA-256 digests recorded under PL-04. After peer authentication, openChart SHALL reject a well-formed version with an unsupported MAJOR as `unsupported_major_version`. It SHALL reject a malformed version, an unadmitted MINOR of a supported MAJOR, or a message lacking a matching schema pin as `schema_invalid`. The version checks SHALL precede application processing. Shared MAJOR identifies a compatibility family and grants no admission to a different MINOR. An additive change SHALL use a new MINOR and a separately admitted digest. A breaking change SHALL require a new MAJOR version, a new schema digest recorded in both changes, and a documented migration path.
 
 #### Scenario: Unsupported major version
-- **WHEN** a `2.0` message arrives
+- **WHEN** an authenticated peer sends a `2.0` message under a contract with only `1.0` admitted
 - **THEN** openChart rejects it with `unsupported_major_version` and changes nothing
+
+#### Scenario: Unadmitted minor version
+- **WHEN** an authenticated peer sends a `1.1` message under a contract with only `1.0` admitted, even if its fields match the `1.0` shape
+- **THEN** openChart rejects it with `schema_invalid` and changes nothing
 
 ### Requirement: PL-13 No PHI in logs, errors, diagnostics or rejection reasons
 openChart's logs, error messages, diagnostic bundles and every reason it sends under the two contracts MUST NOT contain names, dates of birth, contact details, identifier values or clinical content. Every reason SHALL use the canonical schema's coded values. Diagnostics SHALL reference messages by `message_id` and `link_id` only.
@@ -240,7 +256,11 @@ openChart's logs, error messages, diagnostic bundles and every reason it sends u
 - **THEN** its log entry and acknowledgement carry the `message_id`, `link_id` and a coded reason, and no demographic value
 
 ### Requirement: PL-14 Outbound contract messages use durable delivery
-Every message openChart sends under the two contracts SHALL be written to a durable outbound store in the same transaction as the change that caused it. This covers link results, acknowledgements, hold rejections, correction requests, review resolutions, revocations and clinical-fact notifications. openChart SHALL deliver them to the configured openPractice endpoint with retries that reuse the original `message_id`. The mechanism SHALL be decided in planning. Delivery MUST NOT rely on `frappe.publish_realtime` or any other site-local event that never leaves the site.
+Every message openChart sends under the two contracts SHALL be written to a durable outbound store in the same transaction as the change that caused it. This covers link results, acknowledgements, hold rejections, correction requests, review resolutions, revocations and clinical-fact notifications. openChart SHALL deliver them to the configured openPractice endpoint with retries that reuse the original `message_id`. Before dispatching or retrying a queued review confirmation, openChart SHALL verify that it is the recorded resolution for that link and review, that no newer review has made it stale, and that the link is neither revoked nor superseded. It SHALL withhold a stale or terminal confirmation and record a coded outcome without PHI (PL-13). The pointer-only retraction exception in CF-04 stays tied to facts already published on the ended link. The mechanism SHALL be decided in planning. Delivery MUST NOT rely on `frappe.publish_realtime` or any other site-local event that never leaves the site.
+
+#### Scenario: A queued review confirmation becomes stale before delivery
+- **WHEN** a confirmation is queued and the link is revoked or superseded or a newer review opens before an attempted delivery or retry
+- **THEN** openChart withholds the stale confirmation and records the coded outcome without PHI
 
 #### Scenario: openPractice is unreachable
 - **WHEN** openPractice is unreachable while openChart has acknowledgements to send
@@ -254,7 +274,7 @@ openChart SHALL operate fully with no openPractice deployment. Patients without 
 - **THEN** migrations complete and the golden-patient intake tests pass
 
 ### Requirement: PL-16 openChart honors confidential-communication instructions in every communication it originates
-For a patient whose `openpractice` link is established (PL-02) and has status `active` or `identity_review`, openChart SHALL apply the confidential-communication instructions of the latest applied demographic version to every patient communication it originates. After the link is revoked or superseded, openChart SHALL keep honoring the last applied instructions and SHALL NOT drop them because the link ended. Where a hold was open when the link ended (PL-08), openChart SHALL also keep honoring the restrictions of the held versions, which it was already honoring. This includes communications from any system it drives, such as HealthLinc intake (ruling 27). It MUST NOT send to an address or channel that the instructions restrict, and it SHALL use the alternate address or channel they name. While updates are held (PL-08), openChart SHALL honor every restriction in the applied version and in every held version. A communication that cannot satisfy the instructions SHALL be withheld, and the withholding SHALL be recorded with a coded reason and no PHI in logs (PL-13).
+For a patient whose `openpractice` link is established (PL-02) and has status `active` or `identity_review`, openChart SHALL apply the confidential-communication instructions of the latest applied demographic version to every patient communication it originates. After the link is revoked or superseded, openChart SHALL keep honoring the last applied instructions and SHALL NOT drop them because the link ended. Where a hold was open when the link ended (PL-08), openChart SHALL also keep honoring the restrictions of the held versions, which it was already honoring. This includes communications from any system it drives, such as HealthLinc intake (ruling 27). It MUST NOT send to an address or channel that the instructions restrict, and it SHALL use the alternate address or channel they name. While updates are held (PL-08), openChart SHALL honor every restriction in the applied version and in every held version. When an earlier compared version is confirmed, openChart SHALL keep honoring the restrictions it began honoring from any newer held, unapplied version until ordinary update and review processing resolves that version. An unseen snapshot confers no alternate address or channel by its confirmation. A communication that cannot satisfy the instructions SHALL be withheld, and the withholding SHALL be recorded with a coded reason and no PHI in logs (PL-13).
 
 A link that has never been established gives openChart no instructions. openChart SHALL take no restriction, alternate address or alternate channel from its snapshots, because nothing has confirmed that they belong to this patient (⚑ design call 2 in `design.md`). A patient whose only `openpractice` link has never been established is treated as a patient with no link. A patient who also has an established link, or the last applied instructions of an ended one, is governed by those.
 

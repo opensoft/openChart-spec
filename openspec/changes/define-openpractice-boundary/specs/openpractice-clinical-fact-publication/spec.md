@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CF-01 openChart publishes billing-relevant clinical facts through the versioned contract
-openChart SHALL publish the clinical facts that openPractice needs for charge capture under contract `openpractice-ehr-clinical-facts/1.0`, validated against the canonical schema that PL-04 names. Publication has three parts:
+openChart SHALL publish the clinical facts that openPractice needs for charge capture under `openpractice-ehr-clinical-facts` at the exact version and schema digest admitted for that peer (PL-04 and PL-12), initially `1.0`. Publication has three parts:
 - **Pointer-only notifications** (`encounter.documentation_final`, `clinical_fact.corrected`, `clinical_fact.entered_in_error`). These carry resource references and no clinical content.
 - **A `capability.result`** stating whether openChart supports billable facts.
 - **Authenticated FHIR R4-compatible `facts.result` reads**, containing:
@@ -48,7 +48,7 @@ openChart SHALL publish a corrected fact as a new version that references the ve
 - `entered_in_error` applies to exactly one published Condition or Procedure that was itself marked entered in error while its encounter stays published.
 - `withdrawn` applies to every other retraction. This includes a diagnosis refuted or otherwise no longer `confirmed` under ruling 87, a diagnosis moved to the problem list, a coding the canonical schema cannot hold, a correction delivered as a retraction after its link ends, and every retraction that names an Encounter along with the facts withdrawn with it.
 
-openChart SHALL send only the two contract-defined codes until a governed MINOR version defines another, and MUST NOT send a code or additional content that states a withdrawal's cause. An Encounter-level retraction always carries `withdrawn`. The pinned schema accepts absent or well-formed undefined codes for compatibility. EB-15 requires openPractice to apply either as `withdrawn`. The openChart publisher SHALL still supply one of the defined codes on every retraction and MUST NOT put `retraction_reason` on any other message.
+For admitted version `1.0`, openChart SHALL always send one of the two defined codes and MUST NOT send a code or any additional field or content that states a withdrawal's cause. An Encounter-level retraction always carries `withdrawn`. The pinned `1.0` schema still allows an absent reason or a well-formed undefined reason in the existing field. EB-15 requires openPractice to apply either as `withdrawn` on an otherwise valid admitted message. This handling does not admit another wire version or undeclared fields. openChart MUST NOT put `retraction_reason` on any other message. A later governed version may define another code only after its exact version and digest are admitted for the peer under PL-04 and PL-12.
 
 After a link ends `revoked` or `superseded`, openChart SHALL still deliver pointer-only retractions of facts it already published under that link. It SHALL publish no new fact and serve no read on the ended link (ruling 88 and CF-01).
 
