@@ -57,16 +57,16 @@ Rows 1 to 33 have the same source: **Brett Heap, 2026-11-14, authoring session.*
 | 33 | FD-5 governs sign-offs; where a tier calls for an approval, release decision or attestation, a named human or an opted-in named AI agent with an openWallet ID may sign; tier 4 stays human-only | openPractice only. openChart's identity-review resolution stays with its authorized user. |
 | 87 | (2026-11-15) Which diagnoses openChart publishes to openPractice: "Only confirmed ones. If a published diagnosis is later refuted, a retraction is sent." | CF-01 (only `confirmed` encounter diagnoses are published), CF-04 (a refuted published diagnosis is retracted). The mechanism is `define-clinical-acts-foundation`'s publication capability. |
 | 88 | (2026-11-15) Whether retractions are delivered after a patient link is revoked or superseded: "Yes. Retractions of facts already published under that link are delivered, as pointers only. No new facts and no reads are served. Otherwise openPractice keeps billing withdrawn facts." | CF-01's one exception to its active-link limit, and CF-04. No new fact is published and no read is served on such a link. This is consistent with `define-clinical-acts-foundation`, which recorded the exception as its tension CT-15. |
-| 89 | (2026-11-15) "Add a retraction reason code to the contract now, while 1.0 is still unratified. That is a small follow-up PR in openPractice-spec…" The rest of the ruling concerns an erratum elsewhere and does not touch this change. | CF-04. The code is added to `openpractice-ehr-clinical-facts/1.0` itself, not to a later MINOR version, and the follow-up change of ruling 93 carries it. The PL-04 pin of `openpractice-ehr-clinical-facts/1.0` stays at its recorded digest until that follow-up lands. This change then re-pins (task 1.4). |
-| 93 | (2026-11-15) Whether one follow-up pull request to `opensoft/openPractice-spec` should update the merged, unratified openPractice drafts: "Yes, one draft PR carrying: the agent operations Hermes lacks and the consent check; a verifiable entitlement; a clinician-acknowledged status; the representative's relationship and authority; the retraction reason code…" | Here, only for the retraction reason code of ruling 89. The follow-up is being drafted by another author (`opensoft/openPractice-spec` PR #7). This change's own position until it lands: a retraction is sent as today, without a reason code, and the PL-04 pins stand. |
+| 89 | (2026-11-15) "Add a retraction reason code to the contract now, while 1.0 is still unratified. That is a small follow-up PR in openPractice-spec…" The rest of the ruling concerns an erratum elsewhere and does not touch this change. | CF-04. The code is added to `openpractice-ehr-clinical-facts/1.0` itself, not to a later MINOR version, and the follow-up change of ruling 93 carries it. This draft prepares the PL-04 exact-version pins. Verify the landed follow-up and the revised foundation's schema digests before adopting the pins (task 1.4). |
+| 93 | (2026-11-15) Whether one follow-up pull request to `opensoft/openPractice-spec` should update the merged, unratified openPractice drafts: "Yes, one draft PR carrying: the agent operations Hermes lacks and the consent check; a verifiable entitlement; a clinician-acknowledged status; the representative's relationship and authority; the retraction reason code…" | Here, only for ruling 89's retraction reason code. `opensoft/openPractice-spec` PR #7 at `e746f5838b946d25efe7fc1359816fabd8037137` carries the reason-code follow-up. The paired candidate uses the revised foundation's exact-version schemas. The existing companion baseline retains its prior pins and behavior until both upstream conditions in task 1.4 are met. |
 
-The accounting posting modes are named `summary-journal` and `customer-detail` in all three changes. None of rulings 24 to 33, 87, 88 or 93 alters either EHR contract or its schema digest, and the PL-04 pins are unchanged. Ruling 89 will alter `openpractice-ehr-clinical-facts` through the ruling-93 follow-up, not through this change. Ruling 27 adds PL-16, and ruling 31 settles appointment authority without adding any operation.
+The accounting posting modes are named `summary-journal` and `customer-detail` in all three changes. The ruling-93 follow-up carries the clinical-facts reason code for ruling 89. The revised foundation defines exact-version schema admission for both contracts. This companion draft pins both revised `1.0` schemas in PL-04 and states the matching publisher behavior in CF-04. Ruling 27 adds PL-16, and ruling 31 settles appointment authority without adding any operation.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Implement openChart's half of `openpractice-ehr-patient-link/1.0` and `openpractice-ehr-clinical-facts/1.0` against openPractice's canonical schemas, verified by digest.
+- Implement openChart's half of `openpractice-ehr-patient-link/1.0` and `openpractice-ehr-clinical-facts/1.0` against openPractice's canonical schemas. Admit the exact version and SHA-256 digest per authenticated peer and contract.
 - Keep every ratified `expanded-patient-intake` requirement intact, and keep `OC Patient` as the clinical anchor.
 - Make wrong-patient propagation hard. The safeguards are:
   - a deterministic "agree" check;
@@ -108,8 +108,8 @@ An empty `date_of_birth` sends the link to identity review.
 
 There are two conflict cases (PL-06). The second, a second active value from the same issuer on one patient, extends today's `identity_decision`, which planning must make namespace-aware. Under ruling-aligned EB-05 and PL-06:
 
-- the side that raised a review is its only resolver;
-- revocation wins over confirmation;
+- the side that raised a review is its only resolver. It must be authorized and decide the current open review for the matching review ID, link and issuer-qualified subject;
+- revocation wins over confirmation. Stale, replayed and wrong-subject confirmations cannot apply a snapshot or queue a fresh resolution;
 - case 2 can never resolve as `confirmed`;
 - `revoked` and `superseded` are terminal. No confirmation, hold resolution or link request makes such a link `active` again, and a revocation or supersession cancels an open hold (⚑ design call 4).
 
@@ -122,7 +122,7 @@ A link that has never been established refuses no edit, receives updates without
 
 **Confirming a link that has never been established (⚑ design call 3).**
 - The link becomes established at the moment of confirmation, and only then do snapshots apply.
-- The reviewer confirms against the latest snapshot received on the link, read side by side with the `OC Patient`. openChart applies exactly that snapshot, never one received before the confirmation that the reviewer did not read.
+- The reviewer confirms against a specific snapshot read side by side with the `OC Patient` for the current review. openChart applies exactly that snapshot. A later unseen snapshot arriving before commit stays unapplied.
 - `link.review_resolved` carries its version as `applied_version`. A later snapshot waits for openPractice's next publication, which openChart applies, or holds under PL-08 where its date of birth differs (PL-06).
 
 ### 4. Applying demographics and projecting them
@@ -139,12 +139,12 @@ This replaces the earlier hold on single updates (PL-08, ruling 14, review B2). 
 
 | Outcome | Effect |
 |---|---|
-| Confirm | Apply the latest held snapshot and send `link.review_resolved` with outcome `confirmed` |
+| Confirm | Apply only the held snapshot compared in the current authorized review and send `link.review_resolved` with outcome `confirmed` and its `applied_version` |
 | Reject | Apply nothing, return the link to `active`, and send `demographics.hold_rejected` |
 
-Both outcomes first re-check the link. A link that is revoked or superseded keeps that status, because its hold was cancelled when it ended, and nothing is applied or sent (⚑ design call 4).
+Both outcomes re-check the current review, authorized resolver and link at commit. A link that is revoked or superseded keeps that status, its hold stays cancelled, and nothing is applied or sent for it (⚑ design call 4). A stale or repeated decision also applies and queues nothing.
 
-openPractice suspends its own delivery for the link until the hold is confirmed, or until its staff correct or re-assert the value. There is no deadlock: confirmation applies the newest held version, and resuming after a rejection needs a deliberate human act.
+openPractice suspends its own delivery for the link until the hold is confirmed, or until its staff correct or re-assert the value. If the valid confirmation reports an older or missing applied version, openPractice republishes its current snapshot on the active link. openChart uses the ordinary update and hold rules, preserving restrictions already honored from any newer held version pending review. Resuming delivery after rejection needs a deliberate human act.
 
 ### 6. Refusing local edits and routing corrections
 
@@ -154,14 +154,14 @@ An intake submission is still accepted and persisted under the ratified intake r
 
 ### 7. Durable outbound delivery
 
-This removes the reliance on `oc_intake_submission_update` (review m10, PL-14). Every message openChart sends goes through a durable store that commits in the same transaction as its cause, with retries that reuse the `message_id`. The mechanism is decided in planning. `frappe.publish_realtime` cannot carry contract messages, because it is site-local.
+This removes the reliance on `oc_intake_submission_update` (review m10, PL-14). Every message openChart sends goes through a durable store that commits in the same transaction as its cause, with retries that reuse the `message_id`. The mechanism is decided in planning. A queued confirmation is withheld if a newer review, revocation or supersession makes it stale before send or retry. `frappe.publish_realtime` cannot carry contract messages, because it is site-local.
 
 ### 8. Clinical-fact publication
 
 - **Contents:** pointer-only notifications, a capability result, and reads of the billing subset, with codings carrying a system and code only (CF-01 to CF-04).
 - **Billable-facts support:** until a clinical-encounter capability exists, the capability result is false and reads return `no_billable_facts` (CF-06). openPractice then enters charges manually, marked manual (ruling 21).
 - **No billing data:** openChart produces no billing data (CF-05), and holds no coverage (ruling 13).
-- **Diagnoses and retractions:** only `confirmed` encounter diagnoses are published, and a published diagnosis that is later refuted is retracted (ruling 87). Publication is limited to an `active` link, with one exception: pointer-only retractions of facts already published are still delivered after the link ends `revoked` or `superseded` (ruling 88; CF-01, CF-04). A retraction reason code is added to `openpractice-ehr-clinical-facts/1.0` while 1.0 is unratified, through the ruling-93 follow-up (ruling 89).
+- **Diagnoses and retractions:** only `confirmed` encounter diagnoses are published, and a published diagnosis that is later refuted is retracted (ruling 87). Publication is limited to an `active` link, with one exception: pointer-only retractions of facts already published are still delivered after the link ends `revoked` or `superseded` (ruling 88; CF-01, CF-04). A retraction uses only the contract's two defined codes under ruling 89. The publisher sends `entered_in_error` only for one Condition or Procedure marked entered in error while its encounter stays published. It sends `withdrawn` for every other retraction and omits the cause. The open code in the schema gives a compatible receiver a safe fallback and does not extend the codes this publisher may emit.
 
 ### 9. Standalone operation
 
@@ -176,7 +176,7 @@ Every new component is optional (PL-15). The standalone golden-intake tests rema
 | Intake submissions are versioned, auditable and idempotent | PL-10 keeps every intake submission accepted. Only projected-field changes are routed to openPractice. |
 | Statements preserve reported detail | Untouched (PL-09). |
 | Amendments preserve accepted history | Applied versions are immutable, and prior values are kept. |
-| APIs and hooks are authorized and versioned | The dedicated integration role is scoped by subject, tenant, purpose and role (PL-05). Contracts are versioned by MAJOR version and schema digest (PL-04, PL-12). |
+| APIs and hooks are authorized and versioned | The dedicated integration role is scoped by subject, tenant, purpose and role (PL-05). Contracts require exact wire version and digest admission for the authenticated peer (PL-04, PL-12). |
 | Intake confers no clinician or autonomous authority | CF-02. Demographic updates are human-authored administrative changes made in openPractice. |
 
 **No conflict with ratified openChart text was found.** PL-10 refuses local edits to `patient_name` and `date_of_birth` only for patients with an established link. The ratified text does not require openChart to accept such edits, so no ratified text is changed.
@@ -199,10 +199,10 @@ Items marked ⚑ are design calls this change makes beyond Brett Heap's rulings.
 
    Recommendation: take nothing until the link is confirmed, and treat the patient meanwhile as a patient with no link.
 3. ⚑ **Confirming a link that has never been established** (PL-06). The link becomes established at the moment of confirmation, and openChart applies snapshots only from then on.
-   - **What is applied.** The reviewer confirms against the latest snapshot received on the link, read side by side with the `OC Patient`. openChart applies exactly that snapshot in the same transaction, never a snapshot received before the confirmation that the reviewer did not read.
+   - **What is applied.** The authorized reviewer confirms against a specific snapshot read side by side with the `OC Patient` for the current matching review. openChart applies only that exact snapshot in the same transaction. A newer snapshot that arrived unseen stays unapplied.
    - **`applied_version`.** `link.review_resolved` carries that snapshot's `demographic_version` as `applied_version`. Each link request carries a snapshot, so a confirmation always has one to read.
    - **A later snapshot.** One that arrives after the reviewer's reading is not applied by the confirmation. openChart handles the next snapshot openPractice publishes on the link under PL-07 and PL-08: it applies it, or holds it for review where its date of birth differs from the one applied.
-   - **What the contract and the companion fix.** `openpractice-ehr-patient-link/1.0` leaves `applied_version` optional and gives it no further meaning. Its provenance reason `republish_after_review` is now put to use by `define-mvp-practice-foundation` EB-08 (its design call F-24, PROPOSED there): after any `confirmed` resolution whose `applied_version` is lower than openPractice's current demographic version, or that carries none, openPractice publishes its current snapshot on the link. openChart handles that snapshot under PL-07 and PL-08: it applies it, or holds it for review where its date of birth differs from the one applied. So a later snapshot reaches the chart without waiting for the patient's next change.
+   - **What the contract and the companion fix.** `openpractice-ehr-patient-link/1.0` leaves `applied_version` optional and gives it no further meaning. Its provenance reason `republish_after_review` is now put to use by `define-mvp-practice-foundation` EB-08 (its design call F-24, PROPOSED there): after accepting a current `confirmed` resolution from the authorized resolver that matches the review, link and subject, openPractice publishes its current snapshot on the active link if `applied_version` is older or absent. A rejected date-of-birth suspension stays in force until correction or re-assertion. A stale, replayed or terminal-link confirmation sends nothing. openChart handles that snapshot under PL-07 and PL-08: it applies it, or holds it for review where its date of birth differs from the one applied. So a later snapshot reaches the chart without waiting for the patient's next change.
    - **Why.** A snapshot that arrived while nothing confirmed the two records as one person was never checked against this patient. Applying it unread would let a confirmation carry demographics that nobody compared.
    - **The other reading** was to apply the latest snapshot received, read or not. That is simpler, but it applies data no human compared with the patient.
 
@@ -210,7 +210,7 @@ Items marked ⚑ are design calls this change makes beyond Brett Heap's rulings.
 
 4. ⚑ **`revoked` and `superseded` are terminal** (PL-02, PL-06, PL-08, PL-11, PL-16).
    - **The finding.** PL-08's rejection set a link "back to `active`" unconditionally. A hold rejected after the link was revoked would have reactivated it, and with it demographic application and clinical-fact reads. PL-06 and PL-11 gave revocation precedence over confirmation only, and nothing gave supersession precedence at all.
-   - **The rule.** No transition leaves `revoked` or `superseded`. Every confirmation and every hold resolution re-checks the link's status first.
+   - **The rule.** No transition leaves `revoked` or `superseded`. Every confirmation and hold resolution re-checks the current review, resolver authority, subject and link status at commit. A queued confirmation is withheld if it becomes stale or terminal before delivery.
    - **Cancelled holds.** A revocation or supersession cancels every open hold on the link, with the reason recorded, and nothing is sent for it.
    - **Reused link ids.** A `link.request` that names a revoked or superseded `link_id` is refused with `link_revoked` or `link_superseded`. The contract's `link_id` names one link for its whole life.
    - **Restrictions.** Restrictions of versions held when the link ended stay honored, because openChart was honoring them a moment before.
@@ -230,7 +230,7 @@ Items marked ⚑ are design calls this change makes beyond Brett Heap's rulings.
    - **A rejection about the message.** A `rejected` acknowledgement whose reason concerns the message rather than the link, while the link is still established, leaves no next link to wait for. The correction is re-sent through that link, as a new request, once the integration exception is resolved.
    - openPractice's EB-09 closes a request unapplied whenever its link ends before the request is decided, whether or not a review is open, and its design call F-22 relies on this re-send.
    - A `link.review_resolved` `revoked` from openPractice for a review it raised is handled as a revocation, since it is the only way openChart learns that such a review ended the link.
-   - The patient-link contract is unchanged: no reject reason was added, so PL-04 still pins `76f465e144893000de4bd2240adb9f547899e2e8100315f698c3cc6cb885b802`.
+   - These correction outcomes add no reject code. PL-04 pins the revised patient-link schema for exact version admission.
 
    Recommendation: confirm.
 
@@ -239,7 +239,7 @@ Items marked ⚑ are design calls this change makes beyond Brett Heap's rulings.
 - **[Wrong-patient propagation]** → Mitigated by the deterministic "agree" check, the date-of-birth suspension, single-resolver review, and the edit refusal. A link that has never been confirmed carries nothing in either direction (⚑ design call 1).
 - **[Staff frustration at refused edits]** → The correction path is explicit, and each request is acknowledged and resolved by openPractice.
 - **[Over-privileged integration]** → A dedicated role, narrower than `System Manager`.
-- **[Contract drift]** → Schemas are compared by digest (PL-04). Both changes' task 1.3 checks them.
+- **[Contract drift]** → Each authenticated peer uses an explicitly admitted exact wire version and matching schema digest (PL-04 and PL-12). Both changes' task 1.3 checks the version and digest pairs.
 - **[Lost outbound messages]** → Durable outbound store (PL-14).
 - **[Publication before encounters exist]** → A false capability result and `no_billable_facts`; patient-reported statements are never substituted.
 - **[No constitution]** → The plan phase is blocked until a constitution is adopted.
