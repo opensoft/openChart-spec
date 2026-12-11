@@ -45,10 +45,12 @@ Reads SHALL return only the fields the canonical schema defines. openChart MUST 
 ### Requirement: CF-04 Corrections and retractions are published as new versions
 openChart SHALL publish a corrected fact as a new version that references the version it supersedes. It MUST NOT silently overwrite a published fact. A retraction SHALL be a pointer-only `clinical_fact.entered_in_error` notification under the schema pinned in PL-04, with an explicit `retraction_reason` under ruling 89:
 
-- `entered_in_error` applies to exactly one published Condition or Procedure that was itself marked entered in error while its encounter stays published.
+- `entered_in_error` applies to exactly one published Condition or Procedure that was itself marked entered in error while its encounter stays published. Put that pointer in `resource_refs` and send no pointers in `supersedes`.
 - `withdrawn` applies to every other retraction. This includes a diagnosis refuted or otherwise no longer `confirmed` under ruling 87, a diagnosis moved to the problem list, a coding the canonical schema cannot hold, a correction delivered as a retraction after its link ends, and every retraction that names an Encounter along with the facts withdrawn with it.
 
 For admitted version `1.0`, openChart SHALL always send one of the two defined codes and MUST NOT send a code or any additional field or content that states a withdrawal's cause. An Encounter-level retraction always carries `withdrawn`. The pinned `1.0` schema still allows an absent reason or a well-formed undefined reason in the existing field. EB-15 requires openPractice to apply either as `withdrawn` on an otherwise valid admitted message. This handling does not admit another wire version or undeclared fields. openChart MUST NOT put `retraction_reason` on any other message. A later governed version may define another code only after its exact version and digest are admitted for the peer under PL-04 and PL-12.
+
+A retry SHALL reuse the original retraction message and `message_id` through PL-14 so openPractice can apply the retraction once under EB-15.
 
 After a link ends `revoked` or `superseded`, openChart SHALL still deliver pointer-only retractions of facts it already published under that link. It SHALL publish no new fact and serve no read on the ended link (ruling 88 and CF-01).
 

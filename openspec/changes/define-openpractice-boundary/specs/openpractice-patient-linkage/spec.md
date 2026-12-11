@@ -34,7 +34,7 @@ openChart SHALL have a configured, stable issuer identifier that is unique acros
 ### Requirement: PL-04 openChart admits exact contract versions and verifies their canonical schema digests
 For each authenticated peer, openChart SHALL configure the supported contract names, exact wire versions and corresponding SHA-256 schema digests that both sides admit. Version `1.0` is initially the sole admitted version of each contract. The canonical schemas are owned by `opensoft/openPractice-spec` change `define-mvp-practice-foundation`:
 - `openspec/changes/define-mvp-practice-foundation/contracts/openpractice-ehr-patient-link-1.0.schema.json`, SHA-256 `82d87592de7101a5aa0ac4a4c926a4c5ebced906f48508ca4961685905f600a3`
-- `openspec/changes/define-mvp-practice-foundation/contracts/openpractice-ehr-clinical-facts-1.0.schema.json`, SHA-256 `9ae9648bd803f3bae6ee04fc0123409b741b8466a9a013f19d4dd91def07900d`
+- `openspec/changes/define-mvp-practice-foundation/contracts/openpractice-ehr-clinical-facts-1.0.schema.json`, SHA-256 `ff90637604324a240e6dac8077e9754e6332d592c32f2e928a8b211311f59f20`
 
 openChart SHALL send only an exact version admitted for the destination peer and contract, and validate every outbound message against the pinned schema before delivery. On receipt, openChart SHALL select the pin from the admission for the authenticated peer, contract and exact wire version, verify the schema digest, and validate the full message before application processing or payload persistence. It SHALL refuse a version or digest without a matching admission (PL-12). The digest identifies the schema even after archival moves the file. A new version or pin is usable only after both changes record the same version and digest and both peers have admitted the pair.
 
