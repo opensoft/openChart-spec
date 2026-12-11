@@ -66,7 +66,7 @@ The accounting posting modes are named `summary-journal` and `customer-detail` i
 
 **Goals:**
 
-- Implement openChart's half of `openpractice-ehr-patient-link/1.0` and `openpractice-ehr-clinical-facts/1.0` against openPractice's canonical schemas. Admit the exact version and SHA-256 digest per authenticated peer and contract.
+- Implement openChart's half of `openpractice-ehr-patient-link/1.0` and the versioned `openpractice-ehr-clinical-facts` contract against openPractice's canonical schemas. Admit the exact version and SHA-256 digest per authenticated peer and contract. Clinical facts start at `1.0` and migrate to `2.0` under PL-12.
 - Keep every ratified `expanded-patient-intake` requirement intact, and keep `OC Patient` as the clinical anchor.
 - Make wrong-patient propagation hard. The safeguards are:
   - a deterministic "agree" check;

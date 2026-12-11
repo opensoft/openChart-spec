@@ -4,13 +4,14 @@
 - [ ] 1.2 Obtain Brett Heap's ratification. He stamps `Ratified by` and changes `Status` from `draft` to `ratified` in `proposal.md`, in the same revision. The 2026-11-14 and 2026-11-15 rulings recorded in `design.md` are not ratification. No Spec Kit feature is created before this task is complete.
 - [ ] 1.3 Compare this change with `opensoft/openPractice-spec` change `define-mvp-practice-foundation` on five things:
   - the canonical schema digests cited in PL-04 against that change's `contracts/SHA256SUMS`;
-  - the contract identifiers `openpractice-ehr-patient-link/1.0` and `openpractice-ehr-clinical-facts/1.0`;
+  - the contract names `openpractice-ehr-patient-link` and `openpractice-ehr-clinical-facts`;
   - the admitted exact wire versions, starting with `1.0` only, and the schema digest of each;
   - the namespaces `openpractice` and `openchart`;
   - the issuer requirements: PL-03 here against EB-02 there.
 
   Record both revisions and each digest pair. A mismatch blocks the handoff.
 - [ ] 1.4 Before adopting the revised PL-04 pins and CF-04 publisher behavior, verify that the ruling-93 follow-up in openPractice-spec PR #7 has landed, then verify that the revised foundation's exact-version patient-link and clinical-facts schema bytes have also landed. Record the landed foundation revision and confirm both schema digests against PL-04. The intermediate clinical-facts digest in PR #7 is evidence of the ruling-89 follow-up only. Until both conditions are met, the existing companion baseline retains its prior pins and behavior.
+- [ ] 1.4a Before activating clinical-facts `2.0` for any peer, verify both landed schema digests, both explicit peer admissions, and the recorded disposition of pending `1.0` deliveries under PL-12. Exercise a mixed-pin refusal and an original `1.0` replay after new traffic starts using `2.0`.
 - [ ] 1.5 Obtain Brett Heap's disposition of the ⚑ design calls in `design.md` ("Design calls for owner review"): established links (PL-02, PL-07 to PL-10, PL-16), instructions from a link that has never been established (PL-16), confirming such a link (PL-06), terminal `revoked` and `superseded` states (PL-02, PL-06, PL-08, PL-11, PL-16), and what openChart expects back for a correction request (PL-10, PL-11). Also record the owner's disposition of the companion rules they rely on: `define-mvp-practice-foundation` EB-08 (design call F-24, republishing after a confirmation that applied an older version) and EB-09 (design call F-22, closing a request whose link ends before it is decided). Compare them with any matching rule that `define-mvp-practice-foundation` adopts for a correction request arriving through a link in review (its EB-09).
 
 ## 2. Governance Prerequisites (Routed Open Questions)
