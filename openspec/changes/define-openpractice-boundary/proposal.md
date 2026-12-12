@@ -1,7 +1,7 @@
 code_surface: openChart (the open_chart Frappe application in opensoft/openChart-code). In scope: a configured openChart issuer; validation against openPractice's canonical schemas, pinned by digest; `OC Patient External Identifier` rows in namespace `openpractice`; a dedicated integration role narrower than System Manager; link, review, revocation, demographic-update and correction-request handling under `openpractice-ehr-patient-link/1.0`; a namespace-aware identity decision; an immutable store of applied administrative demographic versions, projected onto `OC Patient`; a link-level suspension on date-of-birth changes; honoring confidential-communication instructions in every patient communication openChart or a system it drives originates (PL-16); durable outbound delivery; and a publication surface for `openpractice-ehr-clinical-facts` with initial admission at `1.0` and an explicitly admitted migration to `2.0`. Out of scope: billing, claims, receivables, accounting, coverage or guarantor data, appointment operations (openPractice owns the administrative appointment under ruling 31; appointment events are a later MINOR version), and any change to the ratified `expanded-patient-intake` requirements.
 target_release: openPractice boundary v1. The change archives when a landed, validator-green open_chart revision meets three conditions: it passes contract tests for both contracts against an openPractice double at the recorded schema digests; it still passes the standalone golden-intake round trip with no openPractice installed; and it reports no billable facts until a governed clinical-encounter capability exists.
-Status: draft
-Ratified by: pending. The boundary decisions encoded here were made by Brett Heap on 2026-11-14 for the openPractice MVP (companion change `opensoft/openPractice-spec` `define-mvp-practice-foundation`). The ⚑ design calls of the first draft were ruled by Brett Heap on 2026-11-14, and rulings 87, 88, 89 and 93 on 2026-11-15. Five ⚑ design calls added on 2026-11-15 are not ruled: on established links, on confirming a link that has never been established, on terminal link states, and on correction-request outcomes (`design.md`, "Design calls for owner review"). All are recorded in `design.md` under "Owner rulings". Ratification still requires Brett Heap to stamp this line and change `Status` to `ratified`. This artifact was drafted by an agent.
+Status: ratified
+Ratified by: Brett Heap on 2026-12-12 at 23:37:19 UTC. See the owner decision and companion verification below.
 
 ## Why
 
@@ -47,3 +47,41 @@ None. The ratified `expanded-patient-intake` requirements are cited and left unc
 - **Governance:** openChart's constitution is still the unfilled template. A Constitution Check, and with it the plan phase, needs a constitution adopted through separate governance first.
 - **Safety:** synthetic fixtures only, no PHI in diagnostics, no clinical or autonomous authority, and no billing data.
 - **Cross-reference:** companion change `opensoft/openPractice-spec` `define-mvp-practice-foundation` (EB-01 to EB-20), with identical contract identifiers, admitted exact wire versions, namespaces, issuer rules and schema digests.
+
+## Owner decision and companion verification
+
+Brett Heap recorded unconditional ratification on 2026-12-12 at 23:37:19 UTC. The owner selected the ordered multi-feature handoff (A) and expressly adopted the complete openPractice owner statement. The technical record transcribes that decision. Each feature retains its own prerequisites. This decision authorizes no runtime activation, peer admission or data migration.
+
+The approved inputs below identify the exact artifacts before the ratification stamps and evidence were added.
+
+| Change | Repository revision | Change tree |
+| --- | --- | --- |
+| `define-mvp-practice-foundation` | `opensoft/openPractice-spec@8af7ede49fd2360e06f77b43fd52ec71b9b8b88e` | `2340003440f32c76fc68998cdc672ba68e92cfdf` |
+| `define-openpractice-boundary` | `opensoft/openChart-spec@cbe03137ebe23dbbe6073714fd392b0d09a6e2ab` | `5d479e6ed613a7cd32aef115654e63b8569b7f17` |
+
+OpenSpec 1.3.1 ran both strict checks from 2026-12-12T23:35:21Z through 2026-12-12T23:35:26Z.
+
+| Command | Exit | Output |
+| --- | --- | --- |
+| `openspec validate define-openpractice-boundary --strict --no-interactive` | 0 | Change 'define-openpractice-boundary' is valid |
+| `openspec validate define-mvp-practice-foundation --strict --no-interactive` | 0 | Change 'define-mvp-practice-foundation' is valid |
+
+All four files in the openPractice `contracts/SHA256SUMS` manifest matched their recorded SHA-256 values. PL-04 and EB-10 agree on the following three EHR entries.
+
+| Contract and version | openPractice SHA-256 | openChart PL-04 SHA-256 |
+| --- | --- | --- |
+| `openpractice-ehr-patient-link/1.0` | `82d87592de7101a5aa0ac4a4c926a4c5ebced906f48508ca4961685905f600a3` | `82d87592de7101a5aa0ac4a4c926a4c5ebced906f48508ca4961685905f600a3` |
+| `openpractice-ehr-clinical-facts/1.0` | `9ae9648bd803f3bae6ee04fc0123409b741b8466a9a013f19d4dd91def07900d` | `9ae9648bd803f3bae6ee04fc0123409b741b8466a9a013f19d4dd91def07900d` |
+| `openpractice-ehr-clinical-facts/2.0` | `716d24015cb1a25455241f54681435ee1b79bad0bc028c3438e1710b4317da73` | `716d24015cb1a25455241f54681435ee1b79bad0bc028c3438e1710b4317da73` |
+
+Both contracts start at 1.0. Clinical-facts 2.0 needs separate bilateral admission and authenticated digest binding. Patient-link stays at 1.0. EB-02 and PL-03 require stable unique configured issuers independent of host paths. Both compare the full issuer, namespace and value triple. openPractice stores `openchart` and openChart stores `openpractice`. The ruling 93 EHR items from openPractice-spec PR #116 landed in `fb20b275914042b5485051f27b32acd5a8a27aff`, an ancestor of the approved openPractice revision.
+
+### Five approved decisions
+
+These decisions settle the proposed calls in the openChart design and the corresponding EB-08 and EB-09 rules. The proposal labels in the reviewed design describe their state before this ratification.
+
+1. Distinguish a previously established link under review from one that has never been confirmed. The latter cannot change the patient record or receive that patient's corrections.
+2. Use neither restrictions nor alternate contact details from a link that has never been confirmed.
+3. At first confirmation apply only the snapshot actually compared and report its version. Under EB-08 (F-24), a valid current confirmation triggers republication of newer data when the applied version is missing or behind. Existing holds still apply.
+4. Revocation and supersession are terminal. Cancel pending holds, discard stale resolutions and require a new link identifier to reconnect.
+5. Under EB-09 (F-22), acknowledge receipt without deciding a correction while identity review is open. If the link ends, close the request unapplied without sending a resolution. Keep the correction visible and submit a new request only through a newly established link to the same issuer.
