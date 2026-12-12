@@ -245,9 +245,21 @@ After owner ratification and paired schema alignment, both peers SHALL stage the
 
 Both peers SHALL verify and explicitly admit clinical-facts `2.0` before selecting it for new clinical-facts messages. While that cutover is pending, openChart SHALL use the mutually admitted clinical-facts `1.0` pairing wherever it can represent the required facts and retractions safely. Before cutover, both peers SHALL reconcile any pre-upgrade clinical-facts delivery that might have applied without a reliable receiver-side acceptance and replay outcome, using its original identity.
 
-Before enabling new clinical-facts `2.0` traffic, both peers SHALL use separate cutover authority to authenticate, verify and install the same record of pending clinical-facts `1.0` deliveries eligible under EB-10. Ordinary delivery credentials SHALL NOT install or amend this record. Its membership SHALL be immutable after activation. OpenChart SHALL stop creating new clinical-facts `1.0` messages for that peer when it fixes the recorded set, queue new clinical-facts work for `2.0`, and settle or cancel in-flight clinical-facts `1.0` reads before switching.
+Before fixing the pending delivery set, both peers SHALL verify under EB-10 that every fact still subject to correction or withdrawal can be referenced exactly under clinical-facts `2.0`. The check SHALL cover previously delivered facts, including those on ended links, and facts that pending `1.0` deliveries or outstanding reads could introduce. Both peers SHALL complete or cancel outstanding clinical-facts reads and serialize the final compatibility check with the freeze. An unchecked fact SHALL NOT enter the set. If either peer cannot prove compatibility, both peers SHALL defer cutover, retain the authorized `1.0` path, reconcile the original identities without rounding, truncation or substitution, and repeat the check. After cutover, new corrections and withdrawals of compatible historical facts SHALL use `2.0` even when those facts were delivered under `1.0`.
+
+Before enabling new clinical-facts `2.0` traffic, both peers SHALL use separate cutover authority to authenticate, verify and install the same record of pending clinical-facts `1.0` deliveries eligible under EB-10. Ordinary delivery credentials SHALL NOT install or amend this record. Its membership SHALL be immutable after activation. OpenChart SHALL stop creating new clinical-facts `1.0` messages for that peer when it fixes the recorded set and queue new clinical-facts work for `2.0`.
 
 After cutover, openChart SHALL send and accept clinical-facts `1.0` only under that recorded, still-eligible set and the verified original version and digest bound to the exchange. It SHALL reject nonadmitted packets before replay processing and preserve current clinical-facts eligibility across backup and restore under EB-10. Both peers SHALL retire clinical-facts `1.0` only after those deliveries are resolved and their retry and redrive eligibility closes. Patient-link `1.0` SHALL continue under its separate per-peer admission throughout the clinical-facts cutover and afterward. The clinical-facts delivery record SHALL NOT restrict new patient-link exchanges.
+
+#### Scenario: An old fact cannot be withdrawn exactly in 2.0
+- **WHEN** a previously delivered fact on a revoked link or a pending `1.0` delivery has a blank identifier or version `9007199254740992`
+- **THEN** both peers defer the freeze and retain the authorized `1.0` path until reconciliation and a successful repeat check
+- **AND** neither peer rewrites the identifier or version to fit the new schema
+
+#### Scenario: A read overlaps the freeze
+- **WHEN** a `1.0` clinical-facts read is in flight during the final compatibility check
+- **THEN** the peers either finish the read and check its facts before freezing the delivery set or cancel it and reject its late response
+- **AND** no delivery or read can add an unchecked identity between verification and the freeze
 
 #### Scenario: A queued retraction straddles the clinical-facts cutover
 - **WHEN** openChart queues a `1.0` retraction and its peer switches new traffic to `2.0` before the retraction outcome is confirmed
