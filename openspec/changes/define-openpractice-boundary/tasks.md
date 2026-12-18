@@ -16,8 +16,8 @@
 
 ## 2. Governance Prerequisites (Routed Open Questions)
 
-- [ ] 2.1 Open Question 1: adopt openChart's constitution through separate governance (it is the unfilled template today). Then perform a meaningful Constitution Check before the plan phase. This gate blocks the plan phase.
-- [ ] 2.2 Open Question 2: record which separately governed change introduces clinician-authored encounters, diagnoses and procedures. Until it lands, CF-06 applies: the capability result is false and reads return `no_billable_facts`. This gate blocks billable publication only.
+- [x] 2.1 Adopted constitution 1.0.0 locally in openChart 08c291f. Check recorded before design in specs/004-practice-handoff/plan.md.
+- [x] 2.2 Identified the separate clinical source in fbba5a3f2996841aab947026cd19876b26776534. CF-06 still applies outside the synthetic trial.
 - [ ] 2.3 Open Question 3: closed by ruling 31 (openPractice owns the administrative appointment; openChart owns the encounter). Verify that this change still carries no appointment operations, which wait for a later MINOR version.
 - [ ] 2.4 Open Question 4: decide how PL-09 projects when a patient has established links from two openPractice issuers. This blocks the plan phase for PL-09.
 
@@ -57,3 +57,5 @@
 
 - [ ] 5.1 Publish the passing openChart revision and the admitted exact wire versions and matching schema digests to openPractice.
 - [ ] 5.2 Land the code and spec leg pull requests and the assembly root pin bump. Then archive this change and promote both capabilities, after re-running strict validation on the final revision.
+
+Test 14 isolated implementation record in `specs/004-practice-handoff/spec.md`. Broader landing and publication tasks remain open.

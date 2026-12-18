@@ -90,3 +90,14 @@ Until a separately governed openChart capability records clinician-authored enco
 #### Scenario: openPractice asks before encounters exist
 - **WHEN** openPractice reads the capability and facts for a linked patient before the clinical-encounter capability exists
 - **THEN** the capability result is false, facts reads return `no_billable_facts`, and nothing is published from intake statements
+
+### Requirement: Status-only documentation response for the isolated handoff
+The system SHALL use an independently pinned status response and SHALL retain a billing hold until matching final evidence is available.
+
+#### Scenario: Explicit unsigned status
+- **WHEN** a mapped encounter has an authorized clinician start and no signature
+- **THEN** the practice displays the waiting message with the filing clock and creates no draft
+
+#### Scenario: Unconfirmed status
+- **WHEN** an exact authorized response is unavailable
+- **THEN** the practice cannot infer an unsigned state or create a draft
