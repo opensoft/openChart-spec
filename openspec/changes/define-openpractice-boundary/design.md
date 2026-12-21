@@ -272,3 +272,22 @@ Each question is routed in `tasks.md` §2 to the gate it blocks.
 2. **Clinical-encounter capability.** Which governed change introduces clinician-authored encounters, diagnoses and procedures? This blocks billable publication (CF-06) and openPractice Feature 4's live interoperation.
 3. **Appointment authority (R-7).** Closed by ruling 31: openPractice owns the administrative appointment, and openChart owns the encounter and may keep an appointment reference. The 1.0 contracts carry no appointment operations; appointment events wait for a later MINOR version.
 4. **Projection with links from two openPractice issuers (PL-09).** One patient may hold established links from different openPractice issuers (PL-06), each applying its own snapshots (PL-07), and a refused edit goes to each (PL-10). PL-09 projects one legal name and one date of birth onto `OC Patient`, and the two links' applied snapshots may differ. PL-08's hold compares a date of birth only within its own link, so a different date of birth from the other link would reach the chart unreviewed. Which snapshot is projected, and what should happen while the two differ?
+
+## Test 14 amendment approved for isolated synthetic use on 2026-12-18
+
+Brett is accountable for both applications. Use one practice issuer, dedicated
+OC Patient Link Integration credentials, explicit office and subject authorization,
+a named staff confirmation and no autonomous linking. Replay the same durable
+decision by both IDs after a lost reply. A definitive stale revision must prove
+no write and require fresh comparison. Ambiguous outcomes stay pending.
+The contract for patient-link 1.0 remains unchanged. Multi-issuer projection,
+live routes and broader clinical acts are outside the approval.
+
+Use the separately admitted openpractice-ehr-documentation-status 1.0 response
+bound to an authenticated request nonce, tenant, both issuers, link, patient and
+encounter. The exact response schema SHA-256 is 173ae7bdb56fca3a15e9a6bf4f5807417e8071158ac8ec0ef00301d2ac1cbe6d.
+No clinical content belongs in this response. Only explicit unsigned evidence
+shows the waiting message and filing countdown. Missing or inaccessible evidence
+holds billing neutrally. Withdrawal review prevails. No status authorizes a draft.
+Keep clinical-facts 1.0 and 2.0 unchanged. Use the clinical source in
+openChart-spec fbba5a3f2996841aab947026cd19876b26776534 and retain CF-06 outside that scope.
